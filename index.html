@@ -5,6 +5,7 @@
 <style>
 :root{--bg:#14161c;--card:#232733;--tx:#f2f3f7;--mu:#8b90a0;--ac:#6c8cff;--t:80px}
 #ed{touch-action:pan-y}
+#dlg{z-index:95;gap:22px}
 #home.on{display:flex;align-items:center;justify-content:center}
 .hm{width:100%;max-width:340px;text-align:center}.hm .big{text-align:center}
 .sws{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sw{display:flex;align-items:center;gap:10px;padding:14px;font-weight:600}.sw i{width:22px;height:22px;border-radius:50%;display:inline-block}
@@ -42,7 +43,7 @@ input[type=text],input:not([type]){width:100%;padding:12px;border-radius:12px;bo
 label{display:block;margin:14px 0 6px;color:var(--mu)}
 .ig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ig div{aspect-ratio:1;background:#444 center/cover;border-radius:10px}</style></head><body>
 <div id="home" class="scr on"></div><div id="lists" class="scr"></div><div id="set" class="scr"></div><div id="ed" class="scr"></div>
-<div id="srch" class="sheet"></div><div id="cfg" class="sheet"></div><div id="exp" class="sheet"></div><div id="edt" class="sheet"></div><div id="isr" class="sheet"></div><input type="file" id="pf" accept="image/*" hidden><div id="view" class="view"></div>
+<div id="srch" class="sheet"></div><div id="cfg" class="sheet"></div><div id="exp" class="sheet"></div><div id="edt" class="sheet"></div><div id="isr" class="sheet"></div><input type="file" id="pf" accept="image/*" hidden><div id="view" class="view"></div><div id="dlg" class="view"></div>
 <input type="file" id="imp" accept=".json,.tier" hidden>
 <script>
 const $=id=>document.getElementById(id),uid=()=>Math.random().toString(36).slice(2,9);
@@ -130,7 +131,13 @@ if(!L.length)try{L=await steam(q)}catch(e){}
 if(!L.length)try{L=await wiki(q)}catch(e){}
 window.R=L;r.innerHTML=L.length?L.map((g,k)=>`<div class="res" style="background-image:url('${g.img}')" onclick="pick(${k})"><span>${esc(g.name)}</span></div>`).join(''):'Ничего не найдено или нет интернета'}
 function small(u){return new Promise(res=>{if(!u)return res('');const im=new Image;im.crossOrigin='anonymous';im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=300;const x=c.getContext('2d'),s=Math.min(im.width,im.height);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,300,300);res(c.toDataURL('image/jpeg',.75))}catch(e){res(u)}};im.onerror=()=>res(u);im.src=u})}
-async function pick(k){const g=R[k];$('srch').classList.remove('on');let im=g.img;if(!im)try{im=(await imgSearch(g.name))[0]?.img||''}catch(e){}
+let dlgRes=null;
+function ask(msg,ok){return new Promise(res=>{const d=$('dlg');d.innerHTML=`<div style="color:#fff;font-size:20px;text-align:center;max-width:360px">${esc(msg)}</div><div class="er" style="width:min(92vw,360px)"><button style="flex:1" id="dn">Отмена</button><button class="pr" style="flex:1" id="dy">${ok}</button></div>`;d.classList.add('on');
+const f=v=>{d.classList.remove('on');dlgRes=null;res(v)};dlgRes=f;$('dn').onclick=()=>f(false);$('dy').onclick=()=>f(true)})}
+const nm=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+async function dupOk(name){const d=cur.items.find(i=>nm(i.name)==nm(name));if(!d)return true;const t=cur.tiers.find(x=>x.id==d.tier);
+return ask(t?'Данная игра уже есть в тире (ряд «'+t.name+'»).':'Данная игра уже добавлена, но ещё не распределена.','Добавить')}
+async function pick(k){const g=R[k];if(!await dupOk(g.name))return;$('srch').classList.remove('on');let im=g.img;if(!im)try{im=(await imgSearch(g.name))[0]?.img||''}catch(e){}
 snap();cur.items.push({id:uid(),name:g.name,img:await small(im),tier:''});save();editor()}
 // export
 function expo(){$('exp').classList.add('on');$('exp').innerHTML=`<div class="bar"><b>Экспорт</b><button onclick="$('exp').classList.remove('on')">✕</button></div><button class="big pr" onclick="png()">🖼 Как картинка (PNG)</button><button class="big" onclick="fileEx()">📄 Как файл для импорта</button>`}
@@ -166,7 +173,7 @@ $('pf').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;co
 let it;function imgSheet(){$('isr').classList.add('on');$('isr').innerHTML=`<div class="bar"><input id="iq" value="${esc(E.name)}" oninput="clearTimeout(it);it=setTimeout(imgFind,450)"><button onclick="$('isr').classList.remove('on')">✕</button></div><div id="ir" class="ig"></div>`;imgFind()}
 async function imgFind(){const q=$('iq').value.trim(),r=$('ir');if(!q)return;r.textContent='Поиск…';let L=[];try{L=await imgSearch(q)}catch(e){}window.IR=L;r.innerHTML=L.length?L.map((x,k)=>`<div style="background-image:url('${x.img}')" onclick="pickImg(${k})"></div>`).join(''):'Ничего не найдено'}
 async function pickImg(k){E.img=await small(IR[k].img);$('isr').classList.remove('on');drawE()}
-function saveE(){const n=E.name.trim();if(!n)return alert('Введите название');snap();
+async function saveE(){const n=E.name.trim();if(!n)return alert('Введите название');if(!E.id&&!await dupOk(n))return;snap();
 if(E.id){const i=cur.items.find(x=>x.id==E.id);i.name=n;i.img=E.img;i.tried=1}else cur.items.push({id:uid(),name:n,img:E.img,tier:''});
 save();['edt','srch'].forEach(x=>$(x).classList.remove('on'));closeV();editor()}
 function openV(id){const i=cur.items.find(x=>x.id==id);if(!i)return;const t=cur.tiers.find(x=>x.id==i.tier);
@@ -175,7 +182,7 @@ function closeV(){$('view').classList.remove('on')}
 function delItem(id){const i=cur.items.find(x=>x.id==id);if(!i||!confirm('Удалить «'+i.name+'»?'))return;snap();cur.items=cur.items.filter(x=>x!=i);save();closeV();editor()}
 $('view').onclick=e=>{if(e.target.id=='view')closeV()};
 addEventListener('contextmenu',e=>e.preventDefault());
-function back(){if($('view').classList.contains('on'))return closeV();
+function back(){if($('dlg').classList.contains('on'))return dlgRes&&dlgRes(false);if($('view').classList.contains('on'))return closeV();
 if($('cfg').classList.contains('on')){$('cfg').classList.remove('on');return editor()}
 for(const id of['isr','edt','srch','exp'])if($(id).classList.contains('on')){$(id).classList.remove('on');return}
 if(scr=='ed')return show(prev=='lists'?'lists':'home');
